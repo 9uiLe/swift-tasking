@@ -18,6 +18,7 @@ Tasking は、同期イベントから開始した非構造化タスクを、キ
 | 変更の検証と文書の保守 | [コントリビューションガイド](../CONTRIBUTING.md) |
 | 認証、文書準備、公開保証、中断からの復旧 | [リリース設計と運用](releasing.md) |
 | 公開版と未公開の変更・移行 | [変更履歴](../CHANGELOG.md) |
+| 0.3.0 から 0.4.0 への置き換え | [移行ガイド](migration-0.4.md)（[English](migration-0.4.en.md)） |
 
 [TaskingPrototype](../Examples/TaskingPrototype/Sources/TaskingPrototype/PrototypeApp.swift) は、
 保存、標準 SwiftUI による検索、ダウンロード、画面を越える同期、通常の async による課金情報の取得を実装する。

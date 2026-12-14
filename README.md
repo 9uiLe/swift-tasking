@@ -4,6 +4,10 @@
 
 [![CI](https://github.com/9uiLe/swift-tasking/actions/workflows/ci.yml/badge.svg)](https://github.com/9uiLe/swift-tasking/actions/workflows/ci.yml)
 
+同期のボタン操作から始めた処理を、キャンセルしたあとも終わるまで持ち、終わりを待ちたいときに使います。
+画面に出ている間だけ動かせばよい処理は、標準の `.task` と `.task(id:)` で足ります。
+0.3.0 から上げる手順は [移行ガイド](docs/migration-0.4.md)（[English](docs/migration-0.4.en.md)）にあります。
+
 Tasking は、**同期イベントから開始したタスクを、キャンセル後も実終了まで所有し、終了を待つ**ための
 Swift Concurrency ライブラリです。UI 向けの `Tasking` と非 UI 向けの `TaskingCore` を提供し、外部依存はありません。
 
@@ -179,6 +183,7 @@ actor RefreshCoordinator {
 ## 設計・開発資料
 
 - [ドキュメントガイド](docs/README.md) — 用途別の入口
+- [0.3.0 から 0.4.0 への移行](docs/migration-0.4.md)（[English](docs/migration-0.4.en.md)）
 - [設計](docs/design.md) — 解く問題、持たないもの、判断の置き場所
 - [仕様の検査](docs/specs.md) — モデルとテストが保証すること、実行方法
 - [アーキテクチャ](docs/architecture.md) — 現行の契約、設計根拠、不変条件、テスト
