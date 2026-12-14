@@ -15,15 +15,20 @@ python3 "$root/scripts/check_spec_manifest.py"
 
 cd "$root/Spec"
 # 四つのモデルは独立している。直列にすると待ち時間だけが増える。
+# 標準モジュールは java.io.tmpdir へ同時に書き出される。同じ /tmp を共有すると
+# 解析中に NullPointerException になり、モデル検査が落ちる。
 pids=""
 for spec in Store:TaskAdmission Slot:TaskAdmission Runner:TaskAdmission SelfWait:SelfWait; do
   config=${spec%%:*}
   module=${spec#*:}
-  java -XX:+UseParallelGC -jar "$jar" \
+  work="/tmp/tlc-$config"
+  rm -rf "$work"
+  mkdir -p "$work"
+  java -Djava.io.tmpdir="$work" -XX:+UseParallelGC -jar "$jar" \
     -workers 1 \
-    -metadir "/tmp/tlc-$config" \
+    -metadir "$work/meta" \
     -config "$config.cfg" \
-    "$module.tla" > "/tmp/tlc-$config.log" 2>&1 &
+    "$module.tla" > "$work/log" 2>&1 &
   pids="$pids $config:$!"
 done
 
@@ -35,6 +40,6 @@ for item in $pids; do
   if ! wait "$pid"; then
     status=1
   fi
-  cat "/tmp/tlc-$config.log"
+  cat "/tmp/tlc-$config/log"
 done
 exit "$status"
