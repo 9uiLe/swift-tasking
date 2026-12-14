@@ -22,6 +22,7 @@ REQUIRED_JOBS = {
     "Release tooling checks",
     "Formal spec checks",
     "SwiftLint checks",
+    "Lean proofs",
     "CI gate",
 }
 README_PATHS = ("README.md", "README.en.md")
