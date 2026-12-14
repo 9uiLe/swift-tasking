@@ -234,6 +234,9 @@ package struct AdmissionLedger<
     }
 
     private func assertInvariants() {
+        // 全件走査は件数に比例する。開始のたびに行うと、大量の同時実行が二次時間になる。
+        // 件数の少ない通常の操作では毎回確認し、多いときは台帳テストの不変条件に任せる。
+        guard scopeOfRun.count <= 32 else { return }
         let failures = invariantViolations()
         assert(failures.isEmpty, "受付台帳の不変条件が破れました: \(failures.joined(separator: ", "))")
     }
