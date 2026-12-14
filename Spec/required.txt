@@ -1,0 +1,23 @@
+# 検査設定から消してはならない項目。名前は Spec の TLA+ モジュールで定義する。
+# スクリプト scripts/check_spec_manifest.py が、各 cfg にこの一覧があることを確認する。
+
+[TaskAdmission.tla]
+configs = Store.cfg Slot.cfg Runner.cfg
+INVARIANT TypeOK
+INVARIANT TrackedSubsetOfOwned
+INVARIANT RunBelongsToOneScope
+INVARIANT IssuedPartition
+INVARIANT IssuedArePrefix
+INVARIANT ClosedIsSticky
+INVARIANT PolicyStep
+INVARIANT SingleActiveWhenRequired
+INVARIANT RunnerKeepsTrackedUntilFinish
+PROPERTY EventuallyIdleAfterClose
+
+[SelfWait.tla]
+configs = SelfWait.cfg
+INVARIANT TypeOK
+INVARIANT ReturnKeepsOwnership
+INVARIANT ReturnOnlyWhenRemainderEmpty
+INVARIANT FinishDropsOnlyThatRun
+PROPERTY SelfWaitReturns

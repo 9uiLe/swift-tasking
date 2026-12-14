@@ -7,6 +7,9 @@
 Tasking **owns tasks started by synchronous events until they terminate, including after cancellation, and lets you await completion**.
 It provides `Tasking` for UI code and `TaskingCore` for non-UI code without external dependencies.
 
+Admission is decided by one non-suspending ledger, and acceptance is a different result from completion.
+The problem statement and the non-goals are in [the design note](docs/design.md). Machine-checked specifications are explained in [spec checks](docs/specs.md). Both documents are maintained in Japanese.
+
 ## Choose an entry point
 
 | Work to perform | Use |
@@ -131,7 +134,7 @@ do {
         try Task.checkCancellation()
         return plans
     }
-    if let plans = accepted { print(plans) }
+    if case .completed(let plans) = accepted { print(plans) }
 } catch is CancellationError {
     // Finalize cancellation presentation in the caller.
 } catch {
@@ -139,8 +142,8 @@ do {
 }
 ```
 
-With `.ignoreNew` (default), skipped requests return `nil` and accepted values return `.some(value)`.
-If the success value is itself Optional, the outer Optional represents admission. Errors, including `CancellationError`, are rethrown unchanged.
+With `.ignoreNew` (default), a skipped request is `.skipped(.inFlight)` and an accepted value is `.completed(value)`.
+When the success value is itself Optional, rejection stays `.skipped(.inFlight)` and an accepted `nil` is `.completed(.none)`. Errors, including `CancellationError`, are rethrown unchanged.
 `.allowConcurrent` is also available. The caller owns the task, cancellation, and presentation state.
 
 ## TaskSlot: replace non-UI work
@@ -160,7 +163,7 @@ actor RefreshCoordinator {
     }
 
     @discardableResult
-    func scheduleRefresh() async -> Bool {
+    func scheduleRefresh() async -> SlotAdmission {
         await slot.replace(operation: refresh)
     }
 
@@ -170,12 +173,14 @@ actor RefreshCoordinator {
 }
 ```
 
-After closure, `replace` returns `false`. Replaced tasks remain owned until termination, so unfinished operations can overlap.
+After closure, `replace` returns `.rejected(.closed)`. Replaced tasks remain owned until termination, so unfinished operations can overlap.
 Debounce or coalesce high-volume inputs before starting tasks, and measure against the conditions in [performance characteristics](docs/performance.md).
 
 ## Design and development
 
 - [Documentation guide](docs/README.md) — entry points by purpose
+- [Design](docs/design.md) — the problem, non-goals, and where decisions live (Japanese)
+- [Spec checks](docs/specs.md) — what the models and tests guarantee, and how to run them (Japanese)
 - [Architecture](docs/architecture.md) — current contracts, rationale, invariants, and tests
 - [Contributing](CONTRIBUTING.en.md) ([日本語](CONTRIBUTING.md)) — changes and validation
 - [Release design and operations](docs/releasing.md) — authentication, preparation, publication, and recovery

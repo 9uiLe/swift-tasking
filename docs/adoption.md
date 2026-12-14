@@ -40,7 +40,7 @@ Store の既定 `.ignoreNew` は、キャンセル済みも含めた未終了の
 保存の実終了前に次の保存を始めないようにしたい場合は、この既定値を使う。
 旧処理の終了を待たずすぐ次を始める必要がある場合は `.cancelExisting` を明示する。
 スキップ理由は `.unfinished` / `.closed`。表示やログが必要なら受付結果を確認する。
-Runner は `.ignoreNew` / `.allowConcurrent` を持ち、重複拒否は外側の `nil` で表す。
+Runner は `.ignoreNew` / `.allowConcurrent` を持ち、重複拒否は `.skipped(.inFlight)` で表す。
 
 ## 4. 業務状態とキャンセル協調を定義する
 

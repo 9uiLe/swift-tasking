@@ -115,7 +115,7 @@ private final class RecipeCatalogCoordinator {
             try Task.checkCancellation()
             return catalog
         }
-        if case .some(let value) = accepted {
+        if case .completed(let value) = accepted {
             catalog = value
         }
     }
@@ -127,17 +127,38 @@ private final class RecipeSettingsViewModel {
 }
 
 @MainActor
-private func recipeAwaitCompletion(
-    store: ViewTaskStore,
-    viewModel: RecipeSettingsViewModel
-) async {
-    let outcome = store.start(id: "settings.save") {
-        try await viewModel.save()
-    }
-    guard case let .started(run) = outcome else { return }
+private enum RecipeCompileChecks {
+    static func awaitCompletion(
+        store: ViewTaskStore,
+        viewModel: RecipeSettingsViewModel
+    ) async {
+        let outcome = store.start(id: "settings.save") {
+            try await viewModel.save()
+        }
+        guard case let .started(run) = outcome else { return }
 
-    store.cancel(run)
-    await store.awaitCompletion(of: run)
+        store.cancel(run)
+        await store.awaitCompletion(of: run)
+    }
+
+    static func innerConcurrency(store: ViewTaskStore) {
+        let profileUseCase = ProfileUseCase()
+        let settingsUseCase = SettingsUseCase()
+        let viewModel = RecipeSyncViewModel()
+        store.start(id: "sync") {
+            do {
+                try Task.checkCancellation()
+                async let profile: Void = profileUseCase.sync()
+                async let settings: Void = settingsUseCase.sync()
+                _ = try await (profile, settings)
+                try Task.checkCancellation()
+            } catch is CancellationError {
+                return
+            } catch {
+                viewModel.recordSyncFailure(error)
+            }
+        }
+    }
 }
 
 private actor RecipeSyncCoordinator {
@@ -145,26 +166,6 @@ private actor RecipeSyncCoordinator {
 
     func shutDown() async {
         await slot.cancelAndWaitForIdle()
-    }
-}
-
-@MainActor
-private func recipeInnerConcurrency(store: ViewTaskStore) {
-    let profileUseCase = ProfileUseCase()
-    let settingsUseCase = SettingsUseCase()
-    let viewModel = RecipeSyncViewModel()
-    store.start(id: "sync") {
-        do {
-            try Task.checkCancellation()
-            async let profile: Void = profileUseCase.sync()
-            async let settings: Void = settingsUseCase.sync()
-            _ = try await (profile, settings)
-            try Task.checkCancellation()
-        } catch is CancellationError {
-            return
-        } catch {
-            viewModel.recordSyncFailure(error)
-        }
     }
 }
 

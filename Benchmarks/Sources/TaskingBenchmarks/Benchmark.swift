@@ -99,13 +99,16 @@ struct Benchmark {
         let started = ContinuousClock.now
         var sum = 0
         for index in 0..<size {
-            let value: Int?
+            let value: Int
             if useTasking {
-                value = await runner.run(id: "run") { payload(index) }
+                guard case .completed(let completed) = await runner.run(id: "run") { payload(index) } else {
+                    preconditionFailure("逐次の受付が拒否されました。")
+                }
+                value = completed
             } else {
-                value = await native.run { payload(index) }
+                value = await native.run { payload(index) }!
             }
-            sum += value!
+            sum += value
         }
         precondition(sum == expected)
         emit(useTasking ? "runner" : "native.async-gate", "run", size, sample, size, since: started)

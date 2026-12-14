@@ -8,14 +8,67 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # master への push は完走させる。PR の古い実行だけ中断する。
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # コメント投稿・SARIF アップロード・OIDC などの権限が必要になった場合も、
 # ワークフロー全体には与えず、必要なジョブだけに付与する。
 permissions:
   contents: read
 
+# 待ち時間は一番長いジョブで決まる。検証の範囲は変えない。
+# このリポジトリの macOS ランナーは一度に1ジョブしか走らない。
+# ライブラリ、プロトタイプ、iOS ビルドを別ジョブにすると順番待ちが足され、全体が長くなる。
+# そのため macOS の検証は1ジョブにまとめ、Ubuntu でできる検査だけを横に置く。
+
 jobs:
+  formal-specs:
+    name: Formal spec checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: TLC のツールを復元する
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        continue-on-error: true
+        with:
+          path: .build/tla2tools.jar
+          key: tla2tools-1.7.4
+
+      - name: Java を用意する
+        run: |
+          if java -version 2>&1 | grep -Eq 'version "(1[7-9]|[2-9][0-9])'; then
+            java -version
+          else
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends openjdk-21-jre-headless
+          fi
+
+      - name: モデル検査と必須項目の確認
+        run: scripts/run-specs.sh
+
+  swiftlint:
+    name: SwiftLint checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: SwiftLint を復元する
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        continue-on-error: true
+        with:
+          path: .build/swiftlint
+          key: swiftlint-0.65.1-linux-amd64-static
+
+      - name: トップレベルの関数を検査する
+        run: scripts/lint.sh
+
   release-tooling:
     name: Release tooling checks
     runs-on: ubuntu-latest
@@ -36,11 +89,19 @@ jobs:
     runs-on: macos-15
     steps:
       - name: リポジトリを取得
-        # 参照先の差し替えを防ぐため完全なコミット SHA に固定する。
-        # Dependabot は更新提案時に末尾のバージョンコメントも揃える。
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
+
+      - name: SwiftPM のビルドを復元する
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        continue-on-error: true
+        with:
+          path: |
+            .build
+            Examples/TaskingPrototype/.build
+          key: swiftpm-macos-${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', 'Tests/**/*.swift', 'Examples/TaskingPrototype/**/*.swift') }}
+          restore-keys: swiftpm-macos-
 
       - name: Swift のバージョンを表示
         run: swift --version
@@ -48,9 +109,7 @@ jobs:
       - name: Xcode のバージョンを表示
         run: xcodebuild -version
 
-      - name: 厳密な並行性チェックと警告のエラー扱いで package をビルド
-        run: swift build -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
-
+      # swift test が同じフラグでビルドしてからテストする。
       - name: package をテスト
         run: swift test -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
 
@@ -69,11 +128,8 @@ jobs:
         run: |
           xcodebuild build -quiet \
             -scheme swift-tasking-Package \
-            -destination "generic/platform=iOS Simulator"
-
-      - name: 厳密な並行性チェックと警告のエラー扱いでプロトタイプをビルド
-        working-directory: Examples/TaskingPrototype
-        run: swift build -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath .build/DerivedData
 
       - name: プロトタイプをテスト
         working-directory: Examples/TaskingPrototype
@@ -86,3 +142,20 @@ jobs:
       - name: Thread Sanitizer でプロトタイプをテスト
         working-directory: Examples/TaskingPrototype
         run: swift test --sanitize=thread -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
+
+  gate:
+    name: CI gate
+    if: always()
+    needs: [formal-specs, swiftlint, release-tooling, swift]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: 依存ジョブがすべて成功していることを確認する
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          if echo "$NEEDS_JSON" | jq -e 'length > 0 and all(.[]; .result == "success")' >/dev/null; then
+            exit 0
+          fi
+          echo "::error::依存ジョブがすべて成功していません"
+          exit 1

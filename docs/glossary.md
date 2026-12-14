@@ -12,7 +12,7 @@
 | `ActionID` | Action の種類を表す安定した文字列の識別子。例: `"settings.save"` |
 | 実行（run） | Action の1回の呼び出し。同じ Action に複数の実行が存在できる |
 | `ActionRunID` | Store の1回の実行を識別する UUID に基づく値 |
-| `ActionRun` | `ActionID` と `ActionRunID` の組。Store の個別実行の照会・キャンセル・終了待ちに使う |
+| `ActionRun` | Store が受理した1回の実行。`ActionID` と `ActionRunID` の組。パッケージの外では組み立てられない |
 
 ActionID の受付単位は、同じ Store または Runner の中で共有される。
 個別の実行を指定する操作は ActionID と ActionRunID の両方の一致を要求する。
@@ -55,7 +55,8 @@ Runner は呼び出し元のタスクを使い、タスクのハンドルを所�
 | `TaskStartOutcome` | Store の受付結果。`.started(ActionRun)` または `.skipped(TaskStartSkipReason)` |
 | `TaskStartSkipReason` | `.unfinished`（同じ ID に未終了処理あり）、`.closed`（受付閉鎖済み） |
 | `ActionDuplicatePolicy` | Runner の `.ignoreNew`（同じ ID を追跡中なら拒否）と `.allowConcurrent` |
-| Runner の `Success?` | 外側の `nil` は拒否、`.some(value)` は受理後の戻り値。成功値自体の `nil` は `.some(nil)` |
+| `ActionRunResult` | Runner の受付結果。`.completed(Success)` または `.skipped(.inFlight)`。成功値の `nil` は `.completed(.none)` |
+| `SlotAdmission` | Slot の差し替え結果。`.accepted` または `.rejected(.closed)` |
 
 Runner は業務エラーも `CancellationError` も変換せず送出する。
 返却値・キャンセル・業務状態の契約は [アーキテクチャ](architecture.md) に定める。

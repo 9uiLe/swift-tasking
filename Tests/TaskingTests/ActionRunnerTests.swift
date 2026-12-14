@@ -12,7 +12,7 @@ struct ActionRunnerTests {
             #expect(runner.trackedCount(for: "save") == 1)
             return "saved"
         }
-        #expect(result == "saved")
+        #expect(result == .completed("saved"))
         #expect(!runner.isTracked(id: "save"))
     }
 
@@ -28,10 +28,10 @@ struct ActionRunnerTests {
             Issue.record("拒否した処理が実行されました。")
             return "duplicate"
         }
-        #expect(duplicate == nil)
+        #expect(duplicate == .skipped(.inFlight))
         #expect(runner.trackedCount(for: "refresh") == 1)
         await gate.open()
-        #expect(await first == "first")
+        #expect(await first == .completed("first"))
         #expect(!runner.isTracked(id: "refresh"))
     }
 
@@ -51,23 +51,23 @@ struct ActionRunnerTests {
         await secondGate.waitForArrivals()
         #expect(runner.trackedCount(for: "refresh") == 2)
         await secondGate.open()
-        #expect(await second == "second")
+        #expect(await second == .completed("second"))
         #expect(runner.trackedCount(for: "refresh") == 1)
         await firstGate.open()
-        #expect(await first == "first")
+        #expect(await first == .completed("first"))
         #expect(!runner.isTracked(id: "refresh"))
     }
 
     @Test func preservesNativeErrorAndReleasesAdmission() async {
         let runner = ActionRunner()
         do {
-            let _: Int? = try await runner.run(id: "work") { throw SampleError.offline }
+            _ = try await runner.run(id: "work") { throw SampleError.offline }
             Issue.record("処理のエラーが送出されませんでした。")
         } catch {
             #expect(error as? SampleError == .offline)
         }
         #expect(runner.trackedCount(for: "work") == 0)
-        #expect(await runner.run(id: "work") { 42 } == 42)
+        #expect(await runner.run(id: "work") { 42 } == .completed(42))
     }
 
     @Test func cancellationReachesOperationAndIsRethrown() async {
@@ -101,41 +101,33 @@ struct ActionRunnerTests {
             }
         }
         task.cancel()
-        #expect(await task.value == "intentional result")
+        #expect(await task.value == .completed("intentional result"))
     }
 
     @Test func recursiveSameActionIsRejectedWhileDifferentActionRuns() async {
         let runner = ActionRunner()
         let result = await runner.run(id: "outer") {
-            #expect(await runner.run(id: "outer") { 1 } == nil)
-            #expect(await runner.run(id: "inner") { 2 } == 2)
+            #expect(await runner.run(id: "outer") { 1 } == .skipped(.inFlight))
+            #expect(await runner.run(id: "inner") { 2 } == .completed(2))
             #expect(runner.isTracked(id: "outer"))
             return 3
         }
-        #expect(result == 3)
+        #expect(result == .completed(3))
         #expect(!runner.isTracked(id: "outer"))
     }
 
     @Test func optionalSuccessIsDistinctFromRejectedAdmission() async {
         let runner = ActionRunner()
         let gate = Gate()
-        async let first: Int?? = runner.run(id: "optional") {
+        async let first = runner.run(id: "optional") {
             await gate.wait()
             return Optional<Int>.none
         }
         await gate.waitForArrivals()
-        let rejected: Int?? = await runner.run(id: "optional") { nil }
-        guard case .none = rejected else {
-            Issue.record("受付拒否が外側の nil になりませんでした。")
-            await gate.open()
-            _ = await first
-            return
-        }
+        let rejected = await runner.run(id: "optional") { Optional<Int>.none }
+        #expect(rejected == .skipped(.inFlight))
         await gate.open()
-        guard case .some(.none) = await first else {
-            Issue.record("成功した nil を受付拒否と区別できませんでした。")
-            return
-        }
+        #expect(await first == .completed(nil))
     }
 
     @Test func resultAndOperationStateCanRemainNonSendableOnMainActor() async {
@@ -145,7 +137,11 @@ struct ActionRunnerTests {
             value.count += 1
             return value
         }
-        #expect(result === value)
+        guard case .completed(let completed) = result else {
+            Issue.record("受理した処理の値を受け取れませんでした。")
+            return
+        }
+        #expect(completed === value)
         #expect(value.count == 1)
     }
 }

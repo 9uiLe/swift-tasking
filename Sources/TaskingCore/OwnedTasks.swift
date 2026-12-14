@@ -30,6 +30,8 @@ package struct OwnedTasks<Key: Hashable & Sendable>: Sendable {
 
     package var count: Int { entries.count }
 
+    package var keys: Set<Key> { Set(entries.keys) }
+
     package func contains(_ key: Key) -> Bool {
         entries[key] != nil
     }

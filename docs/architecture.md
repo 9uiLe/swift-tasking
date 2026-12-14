@@ -31,9 +31,10 @@ flowchart TD
     UI[同期 UI イベント] --> Store[ViewTaskStore / MainActor]
     Async[複数の async 入口] --> Runner[ActionRunner / MainActor]
     Service[非 UI サービス] --> Slot[TaskSlot / actor]
-    Store --> Runs[ActionRuns / 追跡索引]
-    Runner --> Counts[ActionID ごとの実行数]
-    Store --> Tasks[OwnedTasks / 所有台帳]
+    Store --> Ledger[AdmissionLedger / 受付・追跡・所有]
+    Runner --> Ledger
+    Slot --> Ledger
+    Store --> Tasks[OwnedTasks / タスクハンドル]
     Slot --> Tasks
 ```
 
@@ -103,14 +104,15 @@ Store は通知先を保持するため、通知先から所有者を参照す�
 
 ## ActionRunner の契約
 
-`run(id:policy:operation:) async rethrows -> Success?` は ActionID ごとの実行数で受付を制御する。
-`.ignoreNew` が既定値で、同じ ID の実行があれば `nil` を返す。`.allowConcurrent` は追加の実行を受理する。
+`run(id:policy:operation:) async rethrows -> ActionRunResult<Success>` は ActionID ごとの実行数で受付を制御する。
+`.ignoreNew` が既定値で、同じ ID の実行があれば `.skipped(.inFlight)` を返す。`.allowConcurrent` は追加の実行を受理する。
 スキップ時は処理本体を呼ばない。受理時は件数を増やし、呼び出し元のタスク内で実行し、return と throw の両方で件数を戻す。
 
-成功すると `.some(value)` を返し、エラーと `CancellationError` は元の型のまま送出する。
-成功値が Optional の場合も、スキップの `nil` と、受理して `nil` を返した `.some(nil)` を区別する。
-キャンセル要求済みでも、処理が値を返した場合は `.some(value)` である。
+受理すると `.completed(value)` を返し、エラーと `CancellationError` は元の型のまま送出する。
+成功値が Optional の場合も、拒否の `.skipped(.inFlight)` と、受理して `nil` を返した `.completed(.none)` を区別する。
+キャンセル要求済みでも、処理が値を返した場合は `.completed(value)` である。
 エラーを投げない処理では、`rethrows` により呼び出し側にも `try` は不要になる。
+成功値を別のタスクへ送らないため、`Success: Sendable` は要求しない。`Sendable` は成功値が送れるときだけ結果型に付く。
 
 Runner は Task の作成・所有、キャンセル、受付閉鎖を行わない。
 呼び出し元のキャンセル状態、TaskLocal、優先度は同じタスクで維持される。
@@ -118,8 +120,8 @@ Runner は Task の作成・所有、キャンセル、受付閉鎖を行わな�
 
 ## TaskSlot の契約
 
-`replace(priority:operation:)` はアクティブなタスクへキャンセルを要求し、新しいタスクを作成して `true` を返す。
-閉鎖後は処理本体を呼ばず `false` を返す。
+`replace(priority:operation:)` はアクティブなタスクへキャンセルを要求し、新しいタスクを作成して `.accepted` を返す。
+閉鎖後は処理本体を呼ばず `.rejected(.closed)` を返す。真偽値では、拒否の理由を増やしたときに利用側の分岐が更新されない。
 `cancel()` はアクティブなタスクにキャンセルを要求し、アクティブな対象を空にする。
 差し替え済み・キャンセル済みのタスクも終了まで所有するため、未終了処理は複数存在し得る。
 
@@ -159,14 +161,16 @@ Release の個別待機は直ちに戻り、全体待機は継承した所有文
 
 | 内部の責務 | 保持する情報 |
 |---|---|
-| `ActionRuns<Metadata>` | Store の単一の追跡索引 `[ActionID: [ActionRunID: Metadata]]`。メタデータは任意のグループ |
-| Store の未終了件数 | `[ActionID: Int]`。既定の再入判定と ID ごとの件数照会に使う |
-| Runner の実行数 | `[ActionID: Int]`。個別 run の公開識別子や Task は作らない |
-| `OwnedTasks<Key>` | タスクのハンドル、自己待機を判定する所有識別子 |
+| `AdmissionLedger` | 受付の開閉、範囲ごとの追跡とメタデータ、範囲ごとの所有。Store のメタデータは任意のグループ。Runner は個別の公開識別子や Task を作らない。Slot の追跡はアクティブなタスクである |
+| `OwnedTasks<Key>` | タスクのハンドル、自己待機を判定する所有識別子。Store と Slot だけが持つ |
 | `TaskOwnership` | 参照の一致で識別する不変の final class。台帳と TaskLocal が保持 |
 
+受付の判断、追跡の追加と解除、所有の追加と解除は、`AdmissionLedger` の中断しないメソッドだけが行う。
+Store、Runner、Slot は、その結果を受け取ってからタスクを作るか、呼び出し元のタスクで処理を実行する。
+`await` を判断と台帳更新の間に置かない。
+
 - Store の追跡中の実行は必ず所有中である。
-- ID ごとの未終了件数の合計は所有台帳の件数と一致し、キャンセルでは減らさず実終了時に減らす。
+- 未終了件数は所有の集合から決まり、キャンセルでは減らさず実終了時に減らす。別の件数表は持たない。
 - 個別の実行は ActionID と ActionRunID の組で選ぶ。古い実行の終了はその実行だけを除く。
 - 所有者の actor 上で終了処理が動く前に、所有台帳への登録を完了する。
 - 台帳への可変アクセスを中断点をまたいで保持しない。
@@ -177,7 +181,8 @@ Store と Slot は解放時に全所有タスクへキャンセルを要求す�
 利用側の処理が所有者を強参照すると解放を妨げるため、長い処理には必要な依存だけを捕捉する。
 [利用レシピ](recipes.md#処理と所有者の参照関係を設計する) に参照構成を示す。
 
-公開の `ActionRunID` は UUID に基づく。
+公開の `ActionRun` を組み立てられるのはパッケージ内だけである。受理した実行の証は Store が発行する。
+`ActionRunID` は UUID に基づく。
 内部の `TaskOwnership` は所有者から独立した参照で、乱数生成を要さず、TaskLocal に残る間はアドレスを再利用しない。
 所有者自身のアドレスを使うと、解放後に残る所有文脈と再利用されたアドレスを区別できないため、この形にしている。
 
@@ -190,6 +195,8 @@ Store と Slot は解放時に全所有タスクへキャンセルを要求す�
 ## テスト方針
 
 公開契約を Swift Testing で検証する。テストは入力と観測可能な結果から仕様を示す。
+台帳の遷移が取り得る順番は [仕様の検査](specs.md) の TLC が調べ、Swift の `AdmissionLedgerTests` はその実装が同じ規則から外れないことを調べる。
+実行テストは、TLC が扱わないタスクのキャンセルと終了待ちを調べる。同じ主張を両方の正解にしない。
 
 | 契約 | 観測点 |
 |---|---|

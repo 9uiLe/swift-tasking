@@ -36,12 +36,16 @@ public struct ActionRunID: Hashable, Sendable, RawRepresentable, CustomStringCon
     }
 }
 
-/// Action の1回の実行に関するメタデータ。
+/// Store が受理した1回の実行。
+///
+/// 値を作れるのは Store だけである。照会・キャンセル・終了待ちには、
+/// `TaskStartOutcome.started` が返した値を使う。別の識別子を組み立てても、
+/// その Store が受理した実行にはならない。
 public struct ActionRun: Hashable, Sendable {
     public let actionID: ActionID
     public let runID: ActionRunID
 
-    public init(actionID: ActionID, runID: ActionRunID = ActionRunID()) {
+    package init(actionID: ActionID, runID: ActionRunID = ActionRunID()) {
         self.actionID = actionID
         self.runID = runID
     }

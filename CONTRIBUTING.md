@@ -37,6 +37,19 @@ for tasking_package in . Examples/TaskingPrototype; do
 done
 ```
 
+ファイル直下の関数は SwiftLint がエラーにします。Linux では次のスクリプトが SwiftLint 0.65.1 を取得して検査します。
+
+```sh
+scripts/lint.sh
+```
+
+台帳のモデル検査は、Java 21 がある環境でリポジトリのルートから実行します。
+CI の `Formal spec checks` も同じスクリプトを使います。読み方は [仕様の検査](docs/specs.md) にあります。
+
+```sh
+scripts/run-specs.sh
+```
+
 iOS Simulator 向けのビルドには Xcode を使います。
 
 ```sh
@@ -78,8 +91,9 @@ python3 -m unittest discover -s scripts/tests -v
 ```
 
 一時 Git リポジトリと GitHub の模擬応答で、両言語の README の更新・不整合時の停止・公開・再開を検証します。
-CI は PR と master への push で `Release tooling checks` と `Swift package checks` を実行します。
+CI は PR と master への push で `Swift package checks`、`Formal spec checks`、`SwiftLint checks`、`Release tooling checks` を実行し、それらがすべて成功したときだけ `CI gate` を通します。
+`Swift package checks` はライブラリとプロトタイプの debug、Release、Thread Sanitizer、および iOS 13 ビルドをまとめて実行します。macOS ランナーが一度に1ジョブしか走らないため、これらを分けると順番待ちで全体が長くなります。四つの TLC モデルは省略しません。
 
 所有者の `prepare` コマンドがリリースノートと両 README の依存バージョンを更新し、準備 PR を作成します。
-公開には、マージ後の対象コミットの両 CI ジョブの成功が必要です。
+公開には、マージ後の対象コミットの五つの CI ジョブの成功が必要です。
 手順と復旧方法は [リリース設計と運用](docs/releasing.md) を参照してください。

@@ -7,7 +7,7 @@ struct TaskSlotTests {
     @Test func immediateWorkFinishesBeforeIdleReturns() async {
         let slot = TaskSlot()
         let values = Values()
-        #expect(await slot.replace { await values.append("finished") })
+        #expect(await slot.replace { await values.append("finished") } == .accepted)
         await slot.waitForIdle()
         #expect(await values.items == ["finished"])
     }
@@ -67,7 +67,7 @@ struct TaskSlotTests {
         await gate.waitForArrivals()
         await slot.cancel()
         let accepted = await slot.replace { #expect(!Task.isCancelled) }
-        #expect(accepted)
+        #expect(accepted == .accepted)
         await gate.open()
         await slot.waitForIdle()
     }
@@ -82,11 +82,11 @@ struct TaskSlotTests {
         await gate.waitForArrivals()
         await slot.close()
         await slot.close()
-        #expect(await !slot.replace { Issue.record("受付の閉鎖後に処理が実行されました。") })
+        #expect(await slot.replace { Issue.record("受付の閉鎖後に処理が実行されました。") } == .rejected(.closed))
         await gate.open()
         await slot.waitForIdle()
         await slot.cancelAndWaitForIdle()
-        #expect(await !slot.replace { Issue.record("受付の閉鎖後に処理が実行されました。") })
+        #expect(await slot.replace { Issue.record("受付の閉鎖後に処理が実行されました。") } == .rejected(.closed))
     }
 
     @Test func teardownClosesAdmissionBeforeCancellationIsObserved() async {
@@ -105,7 +105,7 @@ struct TaskSlotTests {
         }
         let teardown = Task { await slot.cancelAndWaitForIdle() }
         await cancelled.wait()
-        #expect(await !slot.replace { Issue.record("終了処理中に新しい処理を受け付けました。") })
+        #expect(await slot.replace { Issue.record("終了処理中に新しい処理を受け付けました。") } == .rejected(.closed))
         await release.open()
         await teardown.value
         await slot.cancelAndWaitForIdle()

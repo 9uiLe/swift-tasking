@@ -82,14 +82,14 @@ let accepted = try await runner.run(id: "catalog.refresh") {
     try Task.checkCancellation()
     return catalog
 }
-if let catalog = accepted {
+if case .completed(let catalog) = accepted {
     present(catalog)
 }
 ```
 
-既定の `.ignoreNew` で重複すると、処理本体は呼ばず外側の `nil` を返す。
+既定の `.ignoreNew` で重複すると、処理本体を呼ばず `.skipped(.inFlight)` を返す。
 Runner は元のエラーを送出するので、呼び出し元で `CancellationError` と業務エラーを扱う。
-成功値が Optional の場合は、`if case .some(let value) = accepted` で受理を判定すれば、成功値の `nil` も維持できる。
+成功値が Optional の場合も、`.completed(.none)` と `.skipped(.inFlight)` は別のケースである。
 呼び出し元の Task、TaskLocal、キャンセル状態は変わらない。
 
 ## 結果と後処理を世代で保護する
