@@ -8,7 +8,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # master への push は完走させる。PR の古い実行だけ中断する。
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # コメント投稿・SARIF アップロード・OIDC などの権限が必要になった場合も、
 # ワークフロー全体には与えず、必要なジョブだけに付与する。
@@ -141,3 +142,20 @@ jobs:
       - name: Thread Sanitizer でプロトタイプをテスト
         working-directory: Examples/TaskingPrototype
         run: swift test --sanitize=thread -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
+
+  gate:
+    name: CI gate
+    if: always()
+    needs: [formal-specs, swiftlint, release-tooling, swift]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: 依存ジョブがすべて成功していることを確認する
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          if echo "$NEEDS_JSON" | jq -e 'length > 0 and all(.[]; .result == "success")' >/dev/null; then
+            exit 0
+          fi
+          echo "::error::依存ジョブがすべて成功していません"
+          exit 1

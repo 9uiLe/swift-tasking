@@ -22,6 +22,7 @@ REQUIRED_JOBS = {
     "Release tooling checks",
     "Formal spec checks",
     "SwiftLint checks",
+    "CI gate",
 }
 README_PATHS = ("README.md", "README.en.md")
 REMOTE = f"https://github.com/{REPOSITORY}.git"

@@ -56,7 +56,7 @@ CI の `SwiftLint checks` が PR ごとに `scripts/lint.sh` を実行する。�
 | タスクのキャンセルと終了待ち | `Tests/TaskingTests` と `Tests/TaskingCoreTests` | `swift test` |
 
 CI は次を実行する。いずれも PR で失敗させてはならない。
-`Formal spec checks` は四つの TLC モデルと必須項目、`Swift package checks` はライブラリとプロトタイプの debug・Release・Thread Sanitizer および iOS 13 ビルド、`SwiftLint checks` はファイル直下の関数の禁止、`Release tooling checks` はリリースコマンドである。
+`Formal spec checks` は四つの TLC モデルと必須項目、`Swift package checks` はライブラリとプロトタイプの debug・Release・Thread Sanitizer および iOS 13 ビルド、`SwiftLint checks` はファイル直下の関数の禁止、`Release tooling checks` はリリースコマンドである。`CI gate` はそれらの結果がすべて success のときだけ成功する。
 macOS の検証は1ジョブにまとめる。この環境では macOS ランナーが一度に1つしか走らず、ジョブを分けると順番待ちで全体が長くなる。
 待ち時間を短くするために、これらの検証を省略したり、ジョブをスキップしたりしてはならない。
 
