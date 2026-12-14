@@ -55,8 +55,9 @@ CI の `SwiftLint checks` が PR ごとに `scripts/lint.sh` を実行する。�
 | Swift の台帳が同じ規則から外れないこと | `Tests/TaskingCoreTests/AdmissionLedgerTests.swift` | `swift test` |
 | タスクのキャンセルと終了待ち | `Tests/TaskingTests` と `Tests/TaskingCoreTests` | `swift test` |
 
-CI の `Formal spec checks` は TLC と必須項目の確認を、`Swift package checks` は Swift のテストを、`SwiftLint checks` はファイル直下の関数の禁止を実行する。
-いずれも PR で失敗させてはならない。
+CI は次を同時に実行する。いずれも PR で失敗させてはならない。
+`Formal spec checks` は四つの TLC モデルと必須項目、`Swift package checks` はライブラリの debug・Release・Thread Sanitizer、`Prototype checks` はプロトタイプの同じ三構成、`iOS build` は iOS 13 ビルド、`SwiftLint checks` はファイル直下の関数の禁止、`Release tooling checks` はリリースコマンドである。
+待ち時間を短くするために、これらの検証を省略したり、ジョブをスキップしたりしてはならない。
 
 受付の意味を変えるときは、台帳、TLA+ のモデル、`.cfg`、`Spec/required.txt`、台帳テスト、`docs/specs.md`、`docs/architecture.md` を同じ変更に含める。
 `Spec/required.txt` の項目を削除して検査を通してはならない。不変条件の中身を弱めても、残っている項目が破れれば TLC が失敗する。

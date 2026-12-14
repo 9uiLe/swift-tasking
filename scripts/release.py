@@ -19,6 +19,8 @@ BRANCH = "master"
 WORKFLOW = ".github/workflows/ci.yml"
 REQUIRED_JOBS = {
     "Swift package checks",
+    "Prototype checks",
+    "iOS build",
     "Release tooling checks",
     "Formal spec checks",
     "SwiftLint checks",

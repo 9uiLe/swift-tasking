@@ -11,7 +11,8 @@ if [ ! -x "$binary" ]; then
   mkdir -p "$root/.build"
   archive=$(mktemp)
   curl -fsSL -o "$archive" -L "$url"
-  unzip -p "$archive" swiftlint > "$binary"
+  # 動的リンク版は Ubuntu のランナーに libxml2 がなく起動できない。
+  unzip -p "$archive" swiftlint-static > "$binary"
   chmod +x "$binary"
   rm -f "$archive"
 fi

@@ -91,8 +91,10 @@ python3 -m unittest discover -s scripts/tests -v
 ```
 
 一時 Git リポジトリと GitHub の模擬応答で、両言語の README の更新・不整合時の停止・公開・再開を検証します。
-CI は PR と master への push で `Formal spec checks`、`SwiftLint checks`、`Release tooling checks`、`Swift package checks` を実行します。
+CI は PR と master への push で、次のジョブを同時に実行します。
+`Swift package checks`、`Prototype checks`、`iOS build`、`Formal spec checks`、`SwiftLint checks`、`Release tooling checks`。
+ライブラリとプロトタイプの debug、Release、Thread Sanitizer、iOS 13 ビルド、四つの TLC モデルは、いずれも省略しません。
 
 所有者の `prepare` コマンドがリリースノートと両 README の依存バージョンを更新し、準備 PR を作成します。
-公開には、マージ後の対象コミットの四つの CI ジョブの成功が必要です。
+公開には、マージ後の対象コミットの六つの CI ジョブの成功が必要です。
 手順と復旧方法は [リリース設計と運用](docs/releasing.md) を参照してください。

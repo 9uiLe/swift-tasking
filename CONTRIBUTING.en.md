@@ -100,10 +100,13 @@ python3 -m unittest discover -s scripts/tests -v
 ```
 
 Temporary Git repositories and simulated GitHub responses cover updating both
-READMEs, rejecting inconsistent documents, publishing, and resuming. CI runs
-`Formal spec checks`, `SwiftLint checks`, `Release tooling checks`, and `Swift package checks` on PRs and master pushes.
+READMEs, rejecting inconsistent documents, publishing, and resuming. On PRs and
+pushes to master, these jobs run concurrently: `Swift package checks`,
+`Prototype checks`, `iOS build`, `Formal spec checks`, `SwiftLint checks`, and
+`Release tooling checks`. Debug, Release, and Thread Sanitizer for the library
+and the prototype, the iOS 13 build, and all four TLC models still run.
 
 The owner's `prepare` command updates release notes and both README dependency
-versions, then creates a preparation PR. Publication requires the four CI jobs to
+versions, then creates a preparation PR. Publication requires the six CI jobs to
 succeed for the merged release commit. See the [release guide](docs/releasing.md)
 for procedures and recovery.
