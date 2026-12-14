@@ -120,9 +120,40 @@ swift test -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
 `AdmissionLedgerTests` が、名前の付いた例と、ランダムな操作列を実行する。
 Release でも同じテストを実行する。デバッグ専用の `assert` だけに依存しない。
 
+## 件数の上限がない証明
+
+TLC は、範囲 2 つ、実行 3 件までのすべての操作順を調べる。
+Lean 4 は同じ台帳の規則を、Action の数・実行の数・操作の長さに上限を置かず証明する。
+Mathlib は使わない。証明に `sorry`、`admit`、`axiom` は置かない。
+
+Lean が証明するのはモデルである。Swift の `AdmissionLedger` や `Task` がモデルどおりに動くことは、台帳テストと Store・Slot の実行テストが確かめる。
+二つの検査は、同じ文を正解にしない。TLC の担当は「設定した上限の中のすべての順番」、Lean の担当は「その上限を外しても中心の規則が残ること」である。
+
+| 定理 | 日常の言葉 | TLA+ で対応する項目 | Swift で観測するテスト |
+|---|---|---|---|
+| `ignoreNew_atMostOne` | `.ignoreNew` だけを使うと、同じ Action の未終了は同時に 1 件を超えない | `PolicyStep` の拒否（`Store.cfg` の `RejectWhileOwned`） | `AdmissionLedgerTests.rejectWhileOwnedSeesCancelledRuns`、`ViewTaskStoreTests` の重複拒否 |
+| `closed_rejects_admission` | 閉じたあとの開始は台帳を変えない | `ClosedIsSticky` と `rejectClosed` | `AdmissionLedgerTests.closedAdmissionDoesNotRecordTheRun` |
+| `cancelAndWaitForIdle_ends_empty` | 閉じ、追跡を外し、残っている実行を順に終了すると未終了は空になる。件数の上限はない | `EventuallyIdleAfterClose` | `ViewTaskStoreTests` と `TaskSlotTests` の `cancelAndWaitForIdle` |
+| `tracked_subset_unfinished` | 追跡の印が付いている実行は、未終了でもある | `TrackedSubsetOfOwned` | `cancelledWorkIsUntrackedButOwnedUntilTermination`。キャンセル後は追跡が外れ、所有は残る |
+| `mismatching_run_has_no_effect` | Action と実行番号の組が台帳になければ、キャンセルも終了も何もしない | 実行は範囲と番号で一意（`RunBelongsToOneScope`） | `ViewTaskStoreTests.runIdentityIncludesActionID` |
+| `one_action_per_run` | 実行番号が台帳の中で重複していなければ、別の Action からはその番号を所有できない | `RunBelongsToOneScope` | 同上。別 Action の同じ `ActionRunID` は未終了にならない |
+| `finish_drops_only_that_pair` | 終了は、指定した組だけを所有から外す | `PolicyStep` の `finish` | `AdmissionLedgerTests.finishRemovesOnlyTheFinishedRun` |
+| `cancelExisting_keeps_previous_owned` | 差し替えは、前の実行の所有を残す | `PolicyStep` の `supersede` | `AdmissionLedgerTests.supersedeDropsTrackingAndKeepsOwnership` |
+| `closed_is_sticky` | 一度閉じると開かず、閉じた印は履歴と一致する | `ClosedIsSticky` | `closedAdmissionDoesNotRecordTheRun` の再閉じ |
+| `self_wait_returns` | 残っている実行がすべて待つ側なら、その実行が終わらなくても待ちは戻る | `SelfWaitReturns` | `TaskSlotTests.selfWaitExcludesCurrentStructuredContext`、`ViewTaskStoreTests.selfWaitFromStructuredChildReturnsInRelease` |
+| `return_keeps_ownership` | 待ちから戻っても所有は減らない | `ReturnKeepsOwnership` | 同上。戻ることと、処理が終わることは別である |
+| `return_only_when_remainder_empty` | 戻ってよいのは、待つ側を除いた残りが空のときだけ | `ReturnOnlyWhenRemainderEmpty` | `TaskSlotTests.selfWaitStillWaitsForSupersededWork` |
+| `finish_drops_only_that_run` | 終了できるのは待ちに入っていない実行だけで、外れるのもその 1 件 | `FinishDropsOnlyThatRun` | 自己待機のテストが、待つ側を終了扱いにしないこと |
+
+`IssuedArePrefix`（発行した番号が欠番なく並ぶこと）は、この Lean の定理には含めていない。
+番号の発行が単調であることはモデルの `nextID` の更新として書き、有限のすべての順番は TLC の `IssuedArePrefix` が調べる。
+
+手元では `proofs/` で `lake build` を実行する。ツールチェーンは `proofs/lean-toolchain` に固定してある。
+
 ## CI
 
 GitHub Actions の `Formal spec checks` が、PR と `master` への push ごとに `scripts/run-specs.sh` を Ubuntu 上で実行する。
+`Lean proofs` が同じ契機で `proofs/` を検査する。
 Swift のパッケージテスト、Release、Thread Sanitizer、iOS 向けビルド、プロトタイプは、従来どおり `Swift package checks` が macOS で実行する。
 
 ## 変えるとき
@@ -131,6 +162,7 @@ Swift のパッケージテスト、Release、Thread Sanitizer、iOS 向けビ�
 
 - `AdmissionLedger` の書き換え
 - `Spec/TaskAdmission.tla` または `Spec/SelfWait.tla`
+- `proofs/` のモデルと定理
 - `Spec/required.txt` と、対応する `.cfg`。項目を消して検査を通してはならない
 - `AdmissionLedgerTests` と、観測できる振る舞いのテスト
 - この文書と [アーキテクチャ](architecture.md)

@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+### 追加
+
+- 寿命の種類ごとに、保証することと保証しないことを [問題](docs/problem.md) にまとめた。
+- 受付台帳の中心的な規則を、件数の上限なしに Lean 4 で証明する。読み方は [仕様の検査](docs/specs.md)。
+
 ## [0.4.0] - 2026-12-14
 
 0.3.0 からの置き換えは [移行ガイド](https://github.com/9uiLe/swift-tasking/blob/0.4.0/docs/migration-0.4.md)（[English](https://github.com/9uiLe/swift-tasking/blob/0.4.0/docs/migration-0.4.en.md)）に before / after を示す。

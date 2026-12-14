@@ -54,9 +54,10 @@ CI の `SwiftLint checks` が PR ごとに `scripts/lint.sh` を実行する。�
 | 必須項目が残っていること | `Spec/required.txt` | `python3 scripts/check_spec_manifest.py` |
 | Swift の台帳が同じ規則から外れないこと | `Tests/TaskingCoreTests/AdmissionLedgerTests.swift` | `swift test` |
 | タスクのキャンセルと終了待ち | `Tests/TaskingTests` と `Tests/TaskingCoreTests` | `swift test` |
+| 件数の上限なしで、台帳モデルが中心の規則を守ること | `proofs/` | `cd proofs && lake build` |
 
 CI は次を実行する。いずれも PR で失敗させてはならない。
-`Formal spec checks` は四つの TLC モデルと必須項目、`Swift package checks` はライブラリとプロトタイプの debug・Release・Thread Sanitizer および iOS 13 ビルド、`SwiftLint checks` はファイル直下の関数の禁止、`Release tooling checks` はリリースコマンドである。`CI gate` はそれらの結果がすべて success のときだけ成功する。
+`Formal spec checks` は四つの TLC モデルと必須項目、`Swift package checks` はライブラリとプロトタイプの debug・Release・Thread Sanitizer および iOS 13 ビルド、`SwiftLint checks` はファイル直下の関数の禁止、`Release tooling checks` はリリースコマンド、`Lean proofs` は件数の上限がない台帳モデルの証明である。`CI gate` はそれらの結果がすべて success のときだけ成功する。
 macOS の検証は1ジョブにまとめる。この環境では macOS ランナーが一度に1つしか走らず、ジョブを分けると順番待ちで全体が長くなる。
 待ち時間を短くするために、これらの検証を省略したり、ジョブをスキップしたりしてはならない。
 

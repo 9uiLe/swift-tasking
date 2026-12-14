@@ -6,6 +6,7 @@
 
 Use Tasking when work starts from a synchronous button action and must stay owned until it actually finishes, even after cancellation.
 Standard `.task` and `.task(id:)` are enough when the work should live only while the view is on screen.
+What each kind of lifetime guarantees is summarized in [the problem note](docs/problem.en.md) ([日本語](docs/problem.md)).
 Upgrading from 0.3.0 is covered in the [migration guide](docs/migration-0.4.en.md) ([日本語](docs/migration-0.4.md)).
 
 Tasking **owns tasks started by synchronous events until they terminate, including after cancellation, and lets you await completion**.
