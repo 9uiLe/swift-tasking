@@ -20,7 +20,7 @@ struct AdmissionLedgerTests {
 
     @Test func rejectWhileOwnedSeesCancelledRuns() {
         var ledger = AdmissionLedger<Int, Int, Int>()
-        let first = admit(&ledger, scope: 1, policy: .rejectWhileOwned)
+        let first = LedgerExamples.admit(&ledger, scope: 1, policy: .rejectWhileOwned)
         #expect(ledger.untrack(first) == 1)
         #expect(!ledger.isTracked(first))
         #expect(ledger.isOwned(first))
@@ -32,9 +32,9 @@ struct AdmissionLedgerTests {
 
     @Test func rejectWhileTrackedAllowsAnOwnedRunThatIsNoLongerTracked() {
         var ledger = AdmissionLedger<Int, Int, Int>()
-        let first = admit(&ledger, scope: 1, policy: .rejectWhileTracked)
+        let first = LedgerExamples.admit(&ledger, scope: 1, policy: .rejectWhileTracked)
         #expect(ledger.untrack(first) == 1)
-        let second = admit(&ledger, scope: 1, policy: .rejectWhileTracked)
+        let second = LedgerExamples.admit(&ledger, scope: 1, policy: .rejectWhileTracked)
         #expect(ledger.isTracked(second))
         #expect(ledger.isOwned(first))
         #expect(ledger.trackedCount(in: 1) == 1)
@@ -43,8 +43,8 @@ struct AdmissionLedgerTests {
 
     @Test func supersedeDropsTrackingAndKeepsOwnership() {
         var ledger = AdmissionLedger<Int, Int, Int>()
-        let first = admit(&ledger, scope: 1, policy: .supersedeTracked)
-        let other = admit(&ledger, scope: 2, policy: .supersedeTracked)
+        let first = LedgerExamples.admit(&ledger, scope: 1, policy: .supersedeTracked)
+        let other = LedgerExamples.admit(&ledger, scope: 2, policy: .supersedeTracked)
         guard case .admitted(let admitted) = ledger.start(scope: 1, run: 30, metadata: 1, policy: .supersedeTracked) else {
             Issue.record("差し替えが受理されませんでした。")
             return
@@ -62,8 +62,8 @@ struct AdmissionLedgerTests {
 
     @Test func finishRemovesOnlyTheFinishedRun() {
         var ledger = AdmissionLedger<Int, Int, Int>()
-        let first = admit(&ledger, scope: 1, policy: .admitAlongside)
-        let second = admit(&ledger, scope: 1, policy: .admitAlongside)
+        let first = LedgerExamples.admit(&ledger, scope: 1, policy: .admitAlongside)
+        let second = LedgerExamples.admit(&ledger, scope: 1, policy: .admitAlongside)
         ledger.finish(first)
         #expect(!ledger.isOwned(first))
         #expect(!ledger.isTracked(first))
@@ -73,8 +73,8 @@ struct AdmissionLedgerTests {
 
     @Test func metadataSelectsOnlyMatchingTrackedRuns() {
         var ledger = AdmissionLedger<Int, Int, Int>()
-        let labeled = admit(&ledger, scope: 1, policy: .admitAlongside, metadata: 7)
-        let plain = admit(&ledger, scope: 1, policy: .admitAlongside, metadata: 0)
+        let labeled = LedgerExamples.admit(&ledger, scope: 1, policy: .admitAlongside, metadata: 7)
+        let plain = LedgerExamples.admit(&ledger, scope: 1, policy: .admitAlongside, metadata: 0)
         let removed = ledger.untrack { $0 == 7 }
         #expect(removed == [labeled])
         #expect(!ledger.isTracked(labeled))
@@ -264,17 +264,19 @@ private struct Harness {
     }
 }
 
-private func admit(
-    _ ledger: inout AdmissionLedger<Int, Int, Int>,
-    scope: Int,
-    policy: AdmissionPolicy,
-    metadata: Int = 1
-) -> Int {
-    let run = (ledger.ownedCount + 1) * 10 + scope
-    guard case .admitted(let admitted) = ledger.start(scope: scope, run: run, metadata: metadata, policy: policy) else {
-        preconditionFailure("例の受付が拒否されました。")
+private enum LedgerExamples {
+    static func admit(
+        _ ledger: inout AdmissionLedger<Int, Int, Int>,
+        scope: Int,
+        policy: AdmissionPolicy,
+        metadata: Int = 1
+    ) -> Int {
+        let run = (ledger.ownedCount + 1) * 10 + scope
+        guard case .admitted(let admitted) = ledger.start(scope: scope, run: run, metadata: metadata, policy: policy) else {
+            preconditionFailure("例の受付が拒否されました。")
+        }
+        return admitted.run
     }
-    return admitted.run
 }
 
 private struct SplitMix64 {

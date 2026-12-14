@@ -33,6 +33,15 @@ Why Not の原則は実装コメント（`//` と `/* ... */`）に適用し、�
 振る舞いの要件はテストへ移す。採用しなかった代替案や隠れた制約を失うと不具合の再発を招く場合に、
 その背景をコメントとして残す。
 
+## トップレベルの関数を置かない
+
+ファイル直下の `func` は書かない。名前を付けるため、struct または enum（ケースのない名前空間でもよい）の `static func` にする。
+型や extension のメソッド、メソッドの中のローカル関数は、この禁止の対象ではない。
+`func ==` のような演算子宣言は識別子の関数ではないので、SwiftLint の対象外である。このリポジトリにはファイル直下の演算子宣言はない。
+
+`.swiftlint.yml` の `no_top_level_function` が、行頭にある名前付き `func` をエラーにする。
+CI の `SwiftLint checks` が PR ごとに `scripts/lint.sh` を実行する。違反があればビルドは失敗する。手元では同じスクリプトを実行する。
+
 ## 機械的な仕様
 
 受付、追跡、所有、閉鎖、終了、自己待機の規則は、次の検査が守る。変更後もこれらを通過させる。
@@ -46,8 +55,8 @@ Why Not の原則は実装コメント（`//` と `/* ... */`）に適用し、�
 | Swift の台帳が同じ規則から外れないこと | `Tests/TaskingCoreTests/AdmissionLedgerTests.swift` | `swift test` |
 | タスクのキャンセルと終了待ち | `Tests/TaskingTests` と `Tests/TaskingCoreTests` | `swift test` |
 
-CI の `Formal spec checks` は TLC と必須項目の確認を、`Swift package checks` は Swift のテストを実行する。
-どちらも PR で失敗させてはならない。
+CI の `Formal spec checks` は TLC と必須項目の確認を、`Swift package checks` は Swift のテストを、`SwiftLint checks` はファイル直下の関数の禁止を実行する。
+いずれも PR で失敗させてはならない。
 
 受付の意味を変えるときは、台帳、TLA+ のモデル、`.cfg`、`Spec/required.txt`、台帳テスト、`docs/specs.md`、`docs/architecture.md` を同じ変更に含める。
 `Spec/required.txt` の項目を削除して検査を通してはならない。不変条件の中身を弱めても、残っている項目が破れれば TLC が失敗する。

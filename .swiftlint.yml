@@ -1,0 +1,17 @@
+# このリポジトリで SwiftLint に課す規則は、ファイル直下の関数を禁止することだけである。
+# 既定のスタイル規則は有効にしない。
+only_rules:
+  - custom_rules
+
+excluded:
+  - .build
+  - DerivedData
+
+custom_rules:
+  no_top_level_function:
+    name: No top-level function
+    # 行頭の名前付き func だけを見る。型や extension の中はインデントされているので一致しない。
+    # func == や prefix func のような演算子宣言は、名前が識別子で始まらないので対象外。
+    regex: '^(?:@[A-Za-z_][A-Za-z0-9_]*(?:\([^)\n]*\))?\s+)*(?:(?:public|open|package|internal|fileprivate|private|final|override|nonisolated|consuming|borrowing)\s+)*func\s+(?:`[^`]+`|[A-Za-z_][A-Za-z0-9_]*)'
+    message: "トップレベルの関数は禁止です。struct または enum の static func にしてください。"
+    severity: error

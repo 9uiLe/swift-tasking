@@ -17,7 +17,12 @@ OWNER = "9uiLe"
 REPOSITORY = f"{OWNER}/swift-tasking"
 BRANCH = "master"
 WORKFLOW = ".github/workflows/ci.yml"
-REQUIRED_JOBS = {"Swift package checks", "Release tooling checks", "Formal spec checks"}
+REQUIRED_JOBS = {
+    "Swift package checks",
+    "Release tooling checks",
+    "Formal spec checks",
+    "SwiftLint checks",
+}
 README_PATHS = ("README.md", "README.en.md")
 REMOTE = f"https://github.com/{REPOSITORY}.git"
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
