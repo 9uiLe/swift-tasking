@@ -84,7 +84,7 @@ Unreleased の項目を日付付きのリリース節へ移し、両 README の�
 ## 2. 準備 PR を確認してマージする
 
 所有者はリリースノート、互換性、両言語の導入手順を確認する。
-`Swift package checks` と `Release tooling checks` の成功を確認してマージする。
+`Swift package checks`、`Release tooling checks`、`Formal spec checks` の成功を確認してマージする。
 
 マージによる master への push で CI が再実行される。
 公開判定には、公開対象の SHA に対する master push の結果を使う。
@@ -110,7 +110,7 @@ PR 用のコミットや手動実行の成功だけでは公開条件を満た�
 | ソース | 完全な SHA で特定され、master の履歴に含まれる |
 | 文書 | 対象コミットの CHANGELOG と両 README が指定番号に一致し、日付と項目が有効で Unreleased が空 |
 | CI 実行 | 有効な `ci.yml` で、対象リポジトリ・master・push イベント・対象 SHA が一致する実行のうち、最新の実行・試行が成功 |
-| CI ジョブ | その実行の両ジョブが対象 SHA に対して各1件あり、両方成功 |
+| CI ジョブ | その実行の `Swift package checks`、`Release tooling checks`、`Formal spec checks` が対象 SHA に対して各1件あり、すべて成功 |
 | タグ | 指定番号の注釈付きタグで、対象コミットを直接指す |
 | Release | タグ・SHA・所有者・本文が一致し、プレリリース指定と添付ファイルがない |
 
@@ -151,7 +151,7 @@ PR 用のコミットや手動実行の成功だけでは公開条件を満た�
 | Actions の既定権限 | 読み取り専用とし、PR 承認を許可しない |
 | checkout | 完全な SHA に固定し、資格情報を保存しない |
 
-スクリプトは、保護ルールをバイパスできる権限があっても両 CI ジョブの成功を要求する。
+スクリプトは、保護ルールをバイパスできる権限があっても三つの CI ジョブの成功を要求する。
 レビュー人数と CODEOWNERS はリポジトリのレビュー方針として管理する。
 書き込み主体を増やす場合は、タグと Release の両方の操作権限を確認する。
 

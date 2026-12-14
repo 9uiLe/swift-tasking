@@ -37,6 +37,13 @@ for tasking_package in . Examples/TaskingPrototype; do
 done
 ```
 
+台帳のモデル検査は、Java 21 がある環境でリポジトリのルートから実行します。
+CI の `Formal spec checks` も同じスクリプトを使います。読み方は [仕様の検査](docs/specs.md) にあります。
+
+```sh
+scripts/run-specs.sh
+```
+
 iOS Simulator 向けのビルドには Xcode を使います。
 
 ```sh
@@ -78,8 +85,8 @@ python3 -m unittest discover -s scripts/tests -v
 ```
 
 一時 Git リポジトリと GitHub の模擬応答で、両言語の README の更新・不整合時の停止・公開・再開を検証します。
-CI は PR と master への push で `Release tooling checks` と `Swift package checks` を実行します。
+CI は PR と master への push で `Formal spec checks`、`Release tooling checks`、`Swift package checks` を実行します。
 
 所有者の `prepare` コマンドがリリースノートと両 README の依存バージョンを更新し、準備 PR を作成します。
-公開には、マージ後の対象コミットの両 CI ジョブの成功が必要です。
+公開には、マージ後の対象コミットの三つの CI ジョブの成功が必要です。
 手順と復旧方法は [リリース設計と運用](docs/releasing.md) を参照してください。

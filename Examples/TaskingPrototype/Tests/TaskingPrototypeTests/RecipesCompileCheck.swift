@@ -115,7 +115,7 @@ private final class RecipeCatalogCoordinator {
             try Task.checkCancellation()
             return catalog
         }
-        if case .some(let value) = accepted {
+        if case .completed(let value) = accepted {
             catalog = value
         }
     }

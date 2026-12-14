@@ -7,6 +7,9 @@
 Tasking は、**同期イベントから開始したタスクを、キャンセル後も実終了まで所有し、終了を待つ**ための
 Swift Concurrency ライブラリです。UI 向けの `Tasking` と非 UI 向けの `TaskingCore` を提供し、外部依存はありません。
 
+受付の判断は中断しない台帳が一括して行い、受理と完了は別の結果として返します。
+解く問題と持たないものは [設計](docs/design.md)、機械的な仕様は [仕様の検査](docs/specs.md) にあります。
+
 ## 用途を選ぶ
 
 | 処理の性質 | 使用するもの |
@@ -131,7 +134,7 @@ do {
         try Task.checkCancellation()
         return plans
     }
-    if let plans = accepted { print(plans) }
+    if case .completed(let plans) = accepted { print(plans) }
 } catch is CancellationError {
     // キャンセル時の表示は呼び出し元で確定する。
 } catch {
@@ -139,8 +142,8 @@ do {
 }
 ```
 
-`.ignoreNew`（既定値）でスキップすると `nil`、受理して値を返すと `.some(value)` です。
-成功値自体が Optional なら、外側の Optional が受付を表します。エラーと `CancellationError` はそのまま送出されます。
+`.ignoreNew`（既定値）でスキップすると `.skipped(.inFlight)`、受理すると `.completed(value)` です。
+成功値自体が Optional でも、拒否と `.completed(.none)` は別のケースです。エラーと `CancellationError` はそのまま送出されます。
 `.allowConcurrent` も選べます。タスクの所有・キャンセル・表示状態は呼び出し元が担当します。
 
 ## TaskSlot: 非 UI の処理を差し替える
@@ -160,7 +163,7 @@ actor RefreshCoordinator {
     }
 
     @discardableResult
-    func scheduleRefresh() async -> Bool {
+    func scheduleRefresh() async -> SlotAdmission {
         await slot.replace(operation: refresh)
     }
 
@@ -170,12 +173,14 @@ actor RefreshCoordinator {
 }
 ```
 
-閉鎖後の `replace` は `false` を返します。差し替え済みのタスクも実終了まで所有するため、未終了処理は重なり得ます。
+閉鎖後の `replace` は `.rejected(.closed)` を返します。差し替え済みのタスクも実終了まで所有するため、未終了処理は重なり得ます。
 大量の入力は開始前にデバウンスや集約を行い、[性能特性](docs/performance.md) の条件に沿って測定します。
 
 ## 設計・開発資料
 
 - [ドキュメントガイド](docs/README.md) — 用途別の入口
+- [設計](docs/design.md) — 解く問題、持たないもの、判断の置き場所
+- [仕様の検査](docs/specs.md) — モデルとテストが保証すること、実行方法
 - [アーキテクチャ](docs/architecture.md) — 現行の契約、設計根拠、不変条件、テスト
 - [コントリビューションガイド](CONTRIBUTING.md)（[English](CONTRIBUTING.en.md)）— 変更と検証
 - [リリース設計と運用](docs/releasing.md) — 認証、準備、公開、復旧

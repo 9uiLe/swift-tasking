@@ -40,6 +40,13 @@ for tasking_package in . Examples/TaskingPrototype; do
 done
 ```
 
+Model-check the admission ledger from the repository root on a machine with Java 21.
+CI job `Formal spec checks` runs the same script. The Japanese explanation is [spec checks](docs/specs.md).
+
+```sh
+scripts/run-specs.sh
+```
+
 Use Xcode for the iOS Simulator build:
 
 ```sh
@@ -88,9 +95,9 @@ python3 -m unittest discover -s scripts/tests -v
 
 Temporary Git repositories and simulated GitHub responses cover updating both
 READMEs, rejecting inconsistent documents, publishing, and resuming. CI runs
-`Release tooling checks` and `Swift package checks` on PRs and master pushes.
+`Formal spec checks`, `Release tooling checks`, and `Swift package checks` on PRs and master pushes.
 
 The owner's `prepare` command updates release notes and both README dependency
-versions, then creates a preparation PR. Publication requires both CI jobs to
+versions, then creates a preparation PR. Publication requires the three CI jobs to
 succeed for the merged release commit. See the [release guide](docs/releasing.md)
 for procedures and recovery.

@@ -7,15 +7,15 @@ import Testing
 struct ViewTaskStoreTests {
     @Test func startPublishesRunBeforeOperationAndFinishesTracking() async throws {
         let store = ViewTaskStore()
-        var published: ActionRun?
+        let published = RunBox()
         var executed = false
         let outcome = store.start(id: "load", group: "foreground") {
-            let run = try #require(published)
+            let run = try #require(published.run)
             #expect(store.isTracked(run))
             executed = true
         }
         let run = try #require(outcome.run)
-        published = run
+        published.run = run
         #expect(store.isTracked(run))
         #expect(store.isUnfinished(run))
         #expect(store.unfinishedCount == 1)
@@ -448,9 +448,9 @@ struct ViewTaskStoreTests {
     #if !DEBUG
     @Test func selfWaitFromStructuredChildReturnsInRelease() async throws {
         let store = ViewTaskStore()
-        var published: ActionRun?
+        let published = RunBox()
         let outcome = store.start(id: "self", group: "foreground") {
-            let run = try #require(published)
+            let run = try #require(published.run)
             await withTaskGroup(of: Void.self) { group in
                 group.addTask {
                     await store.awaitCompletion(of: run)
@@ -459,7 +459,7 @@ struct ViewTaskStoreTests {
             }
         }
         let run = try #require(outcome.run)
-        published = run
+        published.run = run
         await store.waitForIdle()
     }
 
@@ -477,4 +477,11 @@ private enum SampleError: Error, Equatable { case offline }
 @MainActor
 private final class StoreReference {
     weak var store: ViewTaskStore?
+}
+
+// Sendable な変数を @Sendable な処理が捕捉したあとで代入すると、Linux の Swift 6.2 は
+// データ競合として拒否する。処理本体は start が返ったあとの MainActor の中断まで始まらない。
+@MainActor
+private final class RunBox {
+    var run: ActionRun?
 }

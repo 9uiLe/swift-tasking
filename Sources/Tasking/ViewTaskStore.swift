@@ -6,16 +6,12 @@ import TaskingCore
 /// 既定の受付方針は、キャンセル済みも含む同じ Action ID の未終了処理があれば新規要求を拒否する。
 /// 実行状態の照会は同期的なスナップショットであり、監視可能な UI 状態ではない。
 /// 読み込み状態や結果は ViewModel が所有する。処理から Store やその所有者を強参照してはならない。
+///
+/// 受付の判断と台帳の更新は中断しない一つの処理で行い、この型はタスクの生成とハンドルの保持を行う。
 @MainActor
 public final class ViewTaskStore {
-    private struct Tracking {
-        let group: CancellationGroup?
-    }
-
-    private var runs = ActionRuns<Tracking>()
+    private var ledger = AdmissionLedger<ActionID, ActionRun, CancellationGroup?>()
     private var tasks = OwnedTasks<ActionRun>()
-    private var unfinishedCounts: [ActionID: Int] = [:]
-    private var isClosed = false
     private let onUnhandledError: (@MainActor (ActionRun, any Error) -> Void)?
 
     /// 処理の契約違反を受け取る任意の通知先を指定して Store を作成する。
@@ -50,76 +46,86 @@ public final class ViewTaskStore {
         priority: TaskPriority? = nil,
         operation: @escaping @MainActor @Sendable () async throws -> Void
     ) -> TaskStartOutcome {
-        guard !isClosed else { return .skipped(.closed) }
-
-        switch policy {
-        case .ignoreNew where unfinishedCount(for: id) > 0:
-            return .skipped(.unfinished)
-        case .cancelExisting:
-            cancel(id: id)
-        case .ignoreNew, .allowConcurrent:
-            break
-        }
-
         let run = ActionRun(actionID: id)
-        let ownership = TaskOwnership()
-        let context = ownership.inheritingCurrent
-        // Store や通知先を強参照すると、deinit によるキャンセルが働かなくなるか、
-        // Store の解放後も通知先の依存を保持してしまう。
-        let handle = Task(priority: priority) { @MainActor [weak self] in
-            await TaskOwnership.$current.withValue(context) {
-                defer { self?.finish(run) }
-                do {
-                    try await operation()
-                } catch is CancellationError {
-                    return
-                } catch {
-                    if let observer = self?.onUnhandledError {
-                        observer(run, error)
-                    } else {
-                        assertionFailure(
-                            "ViewTaskStore の処理で未処理のエラーが発生しました: "
-                                + "\(String(reflecting: type(of: error))): \(error)"
-                        )
+        let effect = ledger.start(
+            scope: id,
+            run: run,
+            metadata: group,
+            policy: admissionPolicy(policy)
+        )
+        switch effect {
+        case .skipped(.closed):
+            return .skipped(.closed)
+        case .skipped(.unfinished):
+            return .skipped(.unfinished)
+        case .skipped(.inFlight):
+            preconditionFailure("ViewTaskStore は、追跡中だけを理由にする拒否を使いません。")
+        case .admitted(let admitted):
+            for previous in admitted.superseded {
+                tasks.cancel(previous)
+            }
+            let ownership = TaskOwnership()
+            let context = ownership.inheritingCurrent
+            // Store や通知先を強参照すると、deinit によるキャンセルが働かなくなるか、
+            // Store の解放後も通知先の依存を保持してしまう。
+            let handle = Task(priority: priority) { @MainActor [weak self] in
+                await TaskOwnership.$current.withValue(context) {
+                    defer { self?.finish(run) }
+                    do {
+                        try await operation()
+                    } catch is CancellationError {
+                        return
+                    } catch {
+                        if let observer = self?.onUnhandledError {
+                            observer(run, error)
+                        } else {
+                            assertionFailure(
+                                "ViewTaskStore の処理で未処理のエラーが発生しました: "
+                                    + "\(String(reflecting: type(of: error))): \(error)"
+                            )
+                        }
                     }
                 }
             }
+            tasks.insert(handle, for: run, ownership: ownership)
+            assertLedgerMatchesHandles()
+            return .started(run)
         }
-
-        tasks.insert(handle, for: run, ownership: ownership)
-        runs.insert(run, metadata: Tracking(group: group))
-        unfinishedCounts[id, default: 0] += 1
-        return .started(run)
     }
 
     /// この Action ID の実行にキャンセルを要求し、直ちに追跡から外す。
     public func cancel(id: ActionID) {
-        for run in runs.runs(for: id) { cancel(run) }
+        for run in ledger.untrack(scope: id) {
+            tasks.cancel(run)
+        }
     }
 
     /// 指定した1回の実行にキャンセルを要求し、直ちに追跡から外す。
     /// 終了済み・キャンセル済み・この Store に属さない実行には影響しない。
     public func cancel(_ run: ActionRun) {
-        guard runs.remove(run) != nil else { return }
+        guard ledger.untrack(run) != nil else { return }
         tasks.cancel(run)
     }
 
     /// このグループの追跡中の実行にキャンセルを要求し、直ちに追跡から外す。
     /// ラベルのない実行は対象にならない。
     public func cancel(group: CancellationGroup) {
-        for run in runs.runs(matching: { $0.group == group }) { cancel(run) }
+        for run in ledger.untrack(where: { $0 == .some(group) }) {
+            tasks.cancel(run)
+        }
     }
 
     /// 所有するすべてのタスクにキャンセルを要求し、追跡を空にする。受付は開いたままにする。
     public func cancelAll() {
-        runs.removeAll()
-        tasks.cancelAll()
+        for run in ledger.untrackAll() {
+            tasks.cancel(run)
+        }
     }
 
     /// 既存の処理をキャンセルせずに、新しい開始要求の受付を終端状態へ移す。
     /// 繰り返し閉じても結果は変わらない。処理を完了させて終了するには、続けて `waitForIdle()` を使う。
     public func close() {
-        isClosed = true
+        ledger.close()
     }
 
     /// 受付を閉じ、所有するすべての処理にキャンセルを要求して、実際の終了を待つ。
@@ -157,44 +163,58 @@ public final class ViewTaskStore {
 
     /// 指定した1回の実行をキャンセル対象として追跡しているかどうか。平均 O(1) で照会する。
     public func isTracked(_ run: ActionRun) -> Bool {
-        runs.contains(run)
+        ledger.isTracked(run)
     }
 
     /// このグループの実行を追跡しているかどうか。追跡中の実行数に比例する時間で照会する。
     public func isTracked(group: CancellationGroup) -> Bool {
-        runs.contains(matching: { $0.group == group })
+        ledger.containsTracked { $0 == .some(group) }
     }
 
     /// この Action ID の追跡中の実行数。平均 O(1) で照会する。
     public func trackedCount(for id: ActionID) -> Int {
-        runs.count(for: id)
+        ledger.trackedCount(in: id)
     }
 
     /// このグループの追跡中の実行数。追跡中の実行数に比例する時間で照会する。
     public func trackedCount(group: CancellationGroup) -> Int {
-        runs.count(matching: { $0.group == group })
+        ledger.trackedCount { $0 == .some(group) }
     }
 
     /// キャンセル済みも含む、所有する未終了タスクの総数。平均 O(1) で照会する。
     public var unfinishedCount: Int {
-        tasks.count
+        ledger.ownedCount
     }
 
     /// この Action ID の未終了タスク数。キャンセルで減らず、処理の終了時に減る。
     /// 平均 O(1) で照会する。
     public func unfinishedCount(for id: ActionID) -> Int {
-        unfinishedCounts[id] ?? 0
+        ledger.ownedCount(in: id)
     }
 
     /// この Store が所有し、終了を確認していない実行かどうか。平均 O(1) で照会する。
     public func isUnfinished(_ run: ActionRun) -> Bool {
-        tasks.contains(run)
+        ledger.isOwned(run)
+    }
+
+    private func admissionPolicy(_ policy: TaskStartPolicy) -> AdmissionPolicy {
+        switch policy {
+        case .ignoreNew:
+            return .rejectWhileOwned
+        case .cancelExisting:
+            return .supersedeTracked
+        case .allowConcurrent:
+            return .admitAlongside
+        }
     }
 
     private func finish(_ run: ActionRun) {
-        runs.remove(run)
+        ledger.finish(run)
         tasks.remove(run)
-        let remaining = unfinishedCounts[run.actionID, default: 0] - 1
-        unfinishedCounts[run.actionID] = remaining == 0 ? nil : remaining
+        assertLedgerMatchesHandles()
+    }
+
+    private func assertLedgerMatchesHandles() {
+        assert(tasks.keys == ledger.ownedRuns, "所有台帳とタスクハンドルの実行が一致しません。")
     }
 }

@@ -17,11 +17,17 @@
 - **破壊的変更:** 追跡照会の `isRunning` / `runningCount` を `isTracked` / `trackedCount` へ変更。
   Runner の照会は `isTracked(id:)` を使う。Store にはキャンセル済みも含む `unfinishedCount`、
   `unfinishedCount(for:)`、`isUnfinished(_:)` を追加し、追跡解除と実終了を区別する。
-- **破壊的変更:** `ActionRunner.run(id:policy:operation:)` は呼び出し元のタスクで実行する `async rethrows -> Success?` に変更。
-  スキップは外側の `nil`、受理した戻り値は `.some(value)`、エラーと `CancellationError` は元の型のまま送出する。
-  `ActionDescriptor`・`ActionOutcome`・`ActionSkipReason`・`ActionFailure`・`onStart` を削除。
-  Runner の結果 switch を Optional の受付判定と通常の `do` / `catch` へ置き換える。成功値の `Sendable` 制約は不要となる。
-  非推奨だった `ActionDuplicatePolicy.rejectWhileRunning` も削除したため、`.ignoreNew` を使う。
+- **破壊的変更:** `ActionRunner.run(id:policy:operation:)` は呼び出し元のタスクで実行する `async rethrows -> ActionRunResult<Success>` に変更。
+  拒否は `.skipped(.inFlight)`、受理した値は `.completed(value)`。成功値が Optional でも `.completed(.none)` と拒否を区別する。
+  エラーと `CancellationError` は元の型のまま送出する。`ActionDescriptor`・`ActionOutcome`・`ActionSkipReason`・`ActionFailure`・`onStart` を削除。
+  成功値の `Sendable` 制約は不要となる。非推奨だった `ActionDuplicatePolicy.rejectWhileRunning` も削除したため、`.ignoreNew` を使う。
+- **破壊的変更:** `TaskSlot.replace` の戻り値を `Bool` から `SlotAdmission` に変更。
+  受理は `.accepted`、閉鎖後は `.rejected(.closed)`。`true` / `false` の比較をこのケースに置き換える。
+- **破壊的変更:** `ActionRun` をパッケージの外から組み立てられないようにした。
+  キャンセルと終了待ちには、`start` が `.started` で返した値を使う。
+- 受付の判断と、追跡・所有の更新を `AdmissionLedger` に集約した。Store、Runner、Slot はタスクの生成と実行を担当する。
+- 台帳の遷移を `Spec/TaskAdmission.tla` と `Spec/SelfWait.tla` で表し、TLC と台帳のテストを CI の `Formal spec checks` と Swift のテストで実行する。
+  読み方は [仕様の検査](https://github.com/9uiLe/swift-tasking/blob/master/docs/specs.md) にある。
 - **破壊的変更:** Store の `onUnhandledError` は `ActionFailure` の代わりに元の `any Error` を渡す。
   診断側は必要に応じて元のエラー型や `String(describing:)` を使う。
 - 検索例は標準 `.task(id:)` と入力のデバウンスを使い、検索計算を専用 actor に分離。

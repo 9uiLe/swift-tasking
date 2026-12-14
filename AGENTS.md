@@ -32,3 +32,23 @@ Why Not の原則は実装コメント（`//` と `/* ... */`）に適用し、�
 リファクタリングでは、まず命名や構造を改善する。コードの言い換えにすぎないコメントは削除し、
 振る舞いの要件はテストへ移す。採用しなかった代替案や隠れた制約を失うと不具合の再発を招く場合に、
 その背景をコメントとして残す。
+
+## 機械的な仕様
+
+受付、追跡、所有、閉鎖、終了、自己待機の規則は、次の検査が守る。変更後もこれらを通過させる。
+読み方と実行方法は [docs/specs.md](docs/specs.md) にある。設計上の位置づけは [docs/design.md](docs/design.md) にある。
+
+| 検査 | 場所 | コマンド |
+|---|---|---|
+| 台帳の全操作順 | `Spec/TaskAdmission.tla` の `Store.cfg`、`Slot.cfg`、`Runner.cfg` | `scripts/run-specs.sh` |
+| 自分の終了を待つ場合 | `Spec/SelfWait.tla` の `SelfWait.cfg` | 同上 |
+| 必須項目が残っていること | `Spec/required.txt` | `python3 scripts/check_spec_manifest.py` |
+| Swift の台帳が同じ規則から外れないこと | `Tests/TaskingCoreTests/AdmissionLedgerTests.swift` | `swift test` |
+| タスクのキャンセルと終了待ち | `Tests/TaskingTests` と `Tests/TaskingCoreTests` | `swift test` |
+
+CI の `Formal spec checks` は TLC と必須項目の確認を、`Swift package checks` は Swift のテストを実行する。
+どちらも PR で失敗させてはならない。
+
+受付の意味を変えるときは、台帳、TLA+ のモデル、`.cfg`、`Spec/required.txt`、台帳テスト、`docs/specs.md`、`docs/architecture.md` を同じ変更に含める。
+`Spec/required.txt` の項目を削除して検査を通してはならない。不変条件の中身を弱めても、残っている項目が破れれば TLC が失敗する。
+TLC はタスクのスケジューラを証明しない。実行テストは台帳の全順序を証明しない。同じ主張の正解を二つの検査に置かない。
