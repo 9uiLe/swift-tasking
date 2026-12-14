@@ -4,6 +4,10 @@
 
 [![CI](https://github.com/9uiLe/swift-tasking/actions/workflows/ci.yml/badge.svg)](https://github.com/9uiLe/swift-tasking/actions/workflows/ci.yml)
 
+Use Tasking when work starts from a synchronous button action and must stay owned until it actually finishes, even after cancellation.
+Standard `.task` and `.task(id:)` are enough when the work should live only while the view is on screen.
+Upgrading from 0.3.0 is covered in the [migration guide](docs/migration-0.4.en.md) ([日本語](docs/migration-0.4.md)).
+
 Tasking **owns tasks started by synchronous events until they terminate, including after cancellation, and lets you await completion**.
 It provides `Tasking` for UI code and `TaskingCore` for non-UI code without external dependencies.
 
@@ -179,6 +183,7 @@ Debounce or coalesce high-volume inputs before starting tasks, and measure again
 ## Design and development
 
 - [Documentation guide](docs/README.md) — entry points by purpose
+- [Migration from 0.3.0 to 0.4.0](docs/migration-0.4.en.md) ([日本語](docs/migration-0.4.md))
 - [Design](docs/design.md) — the problem, non-goals, and where decisions live (Japanese)
 - [Spec checks](docs/specs.md) — what the models and tests guarantee, and how to run them (Japanese)
 - [Architecture](docs/architecture.md) — current contracts, rationale, invariants, and tests
